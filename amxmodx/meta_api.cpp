@@ -167,6 +167,8 @@ int FF_ClientConnectEx = -1;
 IFileSystem* g_FileSystem;
 HLTypeConversion TypeConversion;
 
+edict_s* g_pPlayerEdict[33]{};
+
 enum class EngineType
 {
     HL25,
@@ -632,6 +634,9 @@ void C_ServerActivate(edict_t *pEdictList, int edictCount, int clientMax)
 {
 	int id;
 
+	for (id = 1; id <= clientMax; id++)
+		g_pPlayerEdict[id] = pEdictList + id;
+
 	for (int i = 0; g_user_msg[i].name;	++i)
 	{
 		if ((*g_user_msg[i].id == 0) && (id = GET_USER_MSG_ID(PLID, g_user_msg[i].name, NULL)) != 0)
@@ -964,27 +969,19 @@ void C_ClientDisconnect(edict_t *pEntity)
 CPlayer* SV_DropClient_PreHook(edict_s *client, qboolean crash, const char *buffer, size_t buffer_size)
 {
 	CPlayer *pPlayer = nullptr;
-
-	if (client)
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
 	{
-		edict_t *pWorld = INDEXENT(0);
-		int ent = client - pWorld;
+		if (g_pPlayerEdict[i] != client)
+			continue;
 
-		if (ent > 0 && ent <= gpGlobals->maxClients && !client->free)
-		{
-			pPlayer = GET_PLAYER_POINTER(client);
-		}
-	}
-
-	if (pPlayer)
-	{
-		if (pPlayer->initialized)
+		pPlayer = GET_PLAYER_POINTER_I(i);
+		if (pPlayer && pPlayer->initialized)
 		{
 			pPlayer->disconnecting = true;
 			executeForwards(FF_ClientDisconnected, pPlayer->index, TRUE, prepareCharArray(const_cast<char*>(buffer), buffer_size, true), buffer_size - 1);
 		}
+		break;
 	}
-
 	return pPlayer;
 }
 

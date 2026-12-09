@@ -238,7 +238,15 @@ forward client_command(id);
 forward client_putinserver(id);
 
 /**
- * Sets informations about the calling plugin.
+ * Sets metadata for the calling plugin.
+ *
+ * @note AMX Mod X also reads optional public strings from the compiled plugin
+ *       when it loads. Declare these in your Pawn source with
+ *       public stock const, for example:
+ *       public stock const PluginName[] = "My Plugin";
+ *
+ *       The recognized names are PluginName (display name), PluginVersion,
+ *       PluginAuthor, PluginURL, and PluginDescription.
  *
  * @param plugin_name   Name of the plugin
  * @param version       Version of the plugin

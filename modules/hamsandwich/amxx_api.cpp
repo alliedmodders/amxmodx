@@ -117,6 +117,9 @@ void OnPluginsUnloaded(void)
 		}
 		hooks[i].clear();
 	}
+
+	// Specialbot registrations queued before the first bot hold Forwards freed right here; drop them.
+	SpecialbotHandler.Clear();
 }
 
 void OnPluginsLoaded(void)

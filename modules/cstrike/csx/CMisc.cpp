@@ -60,6 +60,23 @@ bool Grenades::find( edict_t* enemy, CPlayer** p, int* type )
 
 
 
+void Grenades::remove( int index )
+{
+  Obj* a = head;
+  while ( a ){
+    Obj* next = a->next;
+
+    if ( a->player && a->player->index == index ) {
+      if ( a->prev ) a->prev->next = next;
+      else head = next;
+      if ( next ) next->prev = a->prev;
+      delete a;
+    }
+
+    a = next;
+  }
+}
+
 void Grenades::clear()
 {
   while(head){
@@ -75,6 +92,13 @@ void Grenades::clear()
 
 void CPlayer::Disconnect(){
 
+	g_grenades.remove(index);
+
+	if (g_Planter == index)
+		g_Planter = 0;
+	if (g_Defuser == index)
+		g_Defuser = 0;
+
 	if ( ignoreBots(pEdict) || !isModuleActive() ) // ignore if he is bot and bots rank is disabled or module is paused
 		return;
 
@@ -88,12 +112,13 @@ void CPlayer::Disconnect(){
 
 void CPlayer::PutInServer(){
 
+	restartStats();
+
 	//if ( ignoreBots(pEdict) )
 	if ( (int)csstats_rankbots->value == 0 &&
 		 IsBot() )
 		return;
 
-	restartStats();
 	const char* name = STRING(pEdict->v.netname);
 	const char* unique = name;
 	bool isip = false;
@@ -109,7 +134,31 @@ void CPlayer::PutInServer(){
 	rank = g_rank.findEntryInRank( unique , name , isip);
 }
 
+static void reset_player_weapon(CPlayer::PlayerWeapon& weapon)
+{
+	static_cast<Stats&>(weapon) = Stats();
+	weapon.name = 0;
+	weapon.ammo = 0;
+	weapon.clip = 0;
+}
+
 void CPlayer::Connect(const char* address ){
+	// Drop per-player stats referring to the previous occupant of this slot.
+	for (int i = 1; i <= gpGlobals->maxClients; ++i)
+	{
+		reset_player_weapon(players[i].attackers[index]);
+		reset_player_weapon(players[i].victims[index]);
+	}
+
+	g_grenades.remove(index);
+
+	if (g_Planter == index)
+		g_Planter = 0;
+	if (g_Defuser == index)
+		g_Defuser = 0;
+
+	restartStats();
+
 	bot = IsBot();
 	strcpy(ip,address);
 	// Strip the port from the ip

@@ -98,6 +98,7 @@ public:
   ~Grenades() { clear(); }
   void put( edict_t* grenade, float time, int type, CPlayer* player  );
   bool find( edict_t* enemy, CPlayer** p, int* type );
+  void remove( int index );
   void clear();
 };
 

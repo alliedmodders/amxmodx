@@ -10,24 +10,26 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: ubuntu-22.04
+          - os: ubuntu-latest
             os_short: linux
+            container_image: ghcr.io/alliedmodders/build-containers/debian10:latest
             compiler_cc: clang-11
             compiler_cxx: clang++-11
-          - os: ubuntu-22.04
+          - os: ubuntu-latest
             os_short: linux
-            compiler_cc: gcc-9
-            compiler_cxx: g++-9
-            compiler_install: 'gcc-9-multilib g++-9-multilib'
-          - os: windows-2022
+            container_image: ghcr.io/alliedmodders/build-containers/debian10:latest
+            compiler_cc: gcc-8
+            compiler_cxx: g++-8
+          - os: windows-latest
             os_short: windows
             compiler_cc: msvc
       fail-fast: false
     runs-on: ${{ matrix.os }}
+    container:
+      image: ${{ matrix.container_image }}
     name: ${{ matrix.os_short }}-${{ matrix.compiler_cc }}
     env:
       DEPENDENCIES_FOLDER: dependencies
-      DEPENDENCIES_ROOT: ${{ github.workspace }}/dependencies
       DEPENDENCIES_ROOT_WIN: ${{ github.workspace }}\dependencies
     steps:
       - uses: actions/checkout@v7
@@ -37,10 +39,12 @@ jobs:
 
       - uses: actions/setup-python@v7
         name: Setup Python 3.x
+        if: startsWith(runner.os, 'Windows')
         with:
           python-version: '3.x'
 
       - name: Install Python dependencies
+        if: startsWith(runner.os, 'Windows')
         run: |
           python3 -m pip install --upgrade pip setuptools wheel
 
@@ -76,16 +80,6 @@ jobs:
           cd ..\ambuild
           python3 setup.py install
 
-      - name: Install Linux dependencies
-        if: startsWith(runner.os, 'Linux')
-        run: |
-          sudo dpkg --add-architecture i386
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gcc-multilib g++-multilib libstdc++6 lib32stdc++6 \
-            libc6-dev libc6-dev-i386 linux-libc-dev \
-            linux-libc-dev:i386 lib32z1-dev nasm ${{ matrix.compiler_cc }} ${{ matrix.compiler_install }}
-
       - name: Select compiler
         if: startsWith(runner.os, 'Linux')
         run: |
@@ -95,17 +89,21 @@ jobs:
           ${{ matrix.compiler_cxx }} --version
 
       - uses: ilammy/setup-nasm@v1
+        if: startsWith(runner.os, 'Windows')
       - uses: ilammy/msvc-dev-cmd@v1
+        if: startsWith(runner.os, 'Windows')
         with:
           arch: x86
 
       - name: Build Linux
         if: startsWith(runner.os, 'Linux')
         working-directory: amxmodx
+        shell: bash
         run: |
+          DEPS="$GITHUB_WORKSPACE/$DEPENDENCIES_FOLDER"
           mkdir build
           cd build
-          python3 ../configure.py --enable-optimize --metamod=${{ env.DEPENDENCIES_ROOT }}/metamod-am --hlsdk=${{ env.DEPENDENCIES_ROOT }}/hlsdk --mysql=${{ env.DEPENDENCIES_ROOT }}/mysql-5.5
+          python3 ../configure.py --enable-optimize "--metamod=$DEPS/metamod-am" "--hlsdk=$DEPS/hlsdk" "--mysql=$DEPS/mysql-5.5"
           ambuild
 
       - name: Build Windows

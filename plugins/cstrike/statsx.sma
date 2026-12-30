@@ -92,13 +92,13 @@ new BODY_PART[MAX_BODYHITS][] =
 }
 
 // Killer information, save killer info at the time when player is killed.
-#define KILLED_KILLER_ID        0   // Killer userindex/user-ID
+#define KILLED_KILLER_ID        0   // Killer player index
 #define KILLED_KILLER_HEALTH    1   // Killer's health
 #define KILLED_KILLER_ARMOUR    2   // Killer's armour
-#define KILLED_TEAM             3   // Killer's team
-#define KILLED_KILLER_STATSFIX  4   // Fix to register the last hit/kill
+#define KILLED_VICTIM_TEAM      3   // Victim's team
 
-new g_izKilled[MAX_PLAYERS + 1][5]
+new g_izKilled[MAX_PLAYERS + 1][4]
+new g_szKilledKillerName[MAX_PLAYERS + 1][MAX_NAME_LENGTH]
 
 // Menu variables and configuration
 #define MAX_PPL_MENU_ACTIONS    2   // Number of player menu actions
@@ -112,7 +112,6 @@ new g_izUserMenuPlayers[MAX_PLAYERS + 1][MAX_PLAYERS]
 
 new g_izSpecMode[MAX_PLAYERS + 1]                       = {0, ...}
 
-new g_izShowStatsFlags[MAX_PLAYERS + 1]                 = {0, ...}
 new g_izStatsSwitch[MAX_PLAYERS + 1]                    = {0, ...}
 new Float:g_fzShowUserStatsTime[MAX_PLAYERS + 1]        = {0.0, ...}
 new Float:g_fShowStatsTime                              = 0.0
@@ -320,6 +319,46 @@ get_config_cvars()
 	g_fFreezeLimitTime = get_pcvar_float(g_pHudFreezeLimit)
 }
 
+// Reset stored killer info for a player.
+reset_killed_info(id)
+{
+	for (new i = 0; i < sizeof(g_izKilled[]); i++)
+		g_izKilled[id][i] = 0
+
+	g_szKilledKillerName[id][0] = 0
+	g_izUserAttackerDistance[id] = 0
+}
+
+reset_player_state(id)
+{
+	reset_killed_info(id)
+	g_izSpecMode[id] = 0
+	g_izUserMenuPosition[id] = 0
+	g_izUserMenuAction[id] = 0
+	g_izUserUserID[id] = 0
+	g_izUserRndName[id][0] = 0
+
+	for (new i = 0; i < sizeof(g_izUserRndStats[]); i++)
+	{
+		g_izUserRndStats[id][i] = 0
+		g_izUserGameStats[id][i] = 0
+	}
+
+	for (new i = 1; i <= MaxClients; i++)
+		g_izUserVictimDistance[id][i] = 0
+}
+
+// Get a stored killer name, falling back to the live player name.
+get_killed_killer_name(victim, iKiller, name[], len)
+{
+	if (g_szKilledKillerName[victim][0])
+		copy(name, len, g_szKilledKillerName[victim])
+	else if (iKiller >= 1 && iKiller <= MaxClients)
+		get_user_name(iKiller, name, len)
+	else
+		name[0] = 0
+}
+
 // Get and format attackers header and list.
 get_attackers(id, sBuffer[MAX_BUFFER_LENGTH + 1])
 {
@@ -341,7 +380,7 @@ get_attackers(id, sBuffer[MAX_BUFFER_LENGTH + 1])
 
 	if (izStats[STATSX_SHOTS] && ShowFullStats)
 	{
-		get_user_name(iAttacker, t_sName, charsmax(t_sName))
+		get_killed_killer_name(id, iAttacker, t_sName, charsmax(t_sName))
 		iLen = formatex(sBuffer, charsmax(sBuffer), "%L -- %s -- %0.2f%% %L:^n", id, "ATTACKERS", t_sName, accuracy(izStats), id, "ACC")
 	}
 	else
@@ -442,7 +481,7 @@ get_kill_info(id, iKiller, sBuffer[MAX_BUFFER_LENGTH + 1])
 		new izAStats[STATSX_MAX_STATS], izABody[MAX_BODYHITS], izVStats[STATSX_MAX_STATS], iaVBody[MAX_BODYHITS]
 
 		iFound = 1
-		get_user_name(iKiller, t_sName, charsmax(t_sName))
+		get_killed_killer_name(id, iKiller, t_sName, charsmax(t_sName))
 
 		izAStats[STATSX_HITS] = 0
 		izAStats[STATSX_DAMAGE] = 0
@@ -594,7 +633,7 @@ add_attacker_hits(id, iAttacker, sBuffer[MAX_BUFFER_LENGTH + 1])
 		{
 			iFound = 1
 			iLen = strlen(sBuffer)
-			get_user_name(iAttacker, t_sName, charsmax(t_sName))
+			get_killed_killer_name(id, iAttacker, t_sName, charsmax(t_sName))
 
 			iLen += formatex(sBuffer[iLen], charsmax(sBuffer) - iLen, "%L:^n", id, "HITS_YOU_IN", t_sName)
 
@@ -622,7 +661,7 @@ format_kill_ainfo(id, iKiller, sBuffer[MAX_BUFFER_LENGTH + 1])
 		new iLen
 
 		iFound = 1
-		get_user_name(iKiller, t_sName, charsmax(t_sName))
+		get_killed_killer_name(id, iKiller, t_sName, charsmax(t_sName))
 		izStats[STATSX_HITS] = 0
 		get_user_astats(id, iKiller, izStats, izBody, t_sWpn, charsmax(t_sWpn))
 
@@ -663,7 +702,7 @@ format_kill_vinfo(id, iKiller, sBuffer[MAX_BUFFER_LENGTH + 1])
 	if (iKiller && iKiller != id)
 	{
 		iFound = 1
-		get_user_name(iKiller, t_sName, charsmax(t_sName))
+		get_killed_killer_name(id, iKiller, t_sName, charsmax(t_sName))
 		iLen = formatex(sBuffer, charsmax(sBuffer), "%L >>", id, "YOU_HIT", t_sName, izStats[STATSX_HITS], izStats[STATSX_DAMAGE])
 	}
 	else
@@ -1364,11 +1403,8 @@ public delay_spawn(args[])
 	}
 
 	// Reset round stats
-	g_izKilled[id][KILLED_KILLER_ID] = 0
-	g_izKilled[id][KILLED_KILLER_STATSFIX] = 0
-	g_izShowStatsFlags[id] = -1		// Initialize flags
+	reset_killed_info(id)
 	g_fzShowUserStatsTime[id] = 0.0
-	g_izUserAttackerDistance[id] = 0
 
 	for (new i = 1; i <= MaxClients; i++)
 		g_izUserVictimDistance[id][i] = 0
@@ -1379,30 +1415,36 @@ public delay_spawn(args[])
 // Save killer info on death.
 public client_death(killer, victim, wpnindex, hitplace, TK)
 {
-	// Bail out if no killer.
-	if (!killer)
+	if (victim < 1 || victim > MaxClients)
 		return PLUGIN_CONTINUE
 
-	if (killer != victim)
+	reset_killed_info(victim)
+	g_izKilled[victim][KILLED_VICTIM_TEAM] = get_user_team(victim)
+
+	if (killer >= 1 && killer <= MaxClients && killer != victim)
 	{
 		new iaVOrigin[3], iaKOrigin[3]
-		new iDistance
-
-		get_user_origin(victim, iaVOrigin)
-		get_user_origin(killer, iaKOrigin)
+		new iDistance = 0
 
 		g_izKilled[victim][KILLED_KILLER_ID] = killer
-		g_izKilled[victim][KILLED_KILLER_HEALTH] = get_user_health(killer)
-		g_izKilled[victim][KILLED_KILLER_ARMOUR] = get_user_armor(killer)
-		g_izKilled[victim][KILLED_KILLER_STATSFIX] = 0
+		get_user_name(killer, g_szKilledKillerName[victim], charsmax(g_szKilledKillerName[]))
 
-		iDistance = get_distance(iaVOrigin, iaKOrigin)
+		if (is_user_connected(killer))
+		{
+			g_izKilled[victim][KILLED_KILLER_HEALTH] = get_user_health(killer)
+			g_izKilled[victim][KILLED_KILLER_ARMOUR] = get_user_armor(killer)
+		}
+
+		if (is_user_connected(victim) && is_user_connected(killer))
+		{
+			get_user_origin(victim, iaVOrigin)
+			get_user_origin(killer, iaKOrigin)
+			iDistance = get_distance(iaVOrigin, iaKOrigin)
+		}
+
 		g_izUserAttackerDistance[victim] = iDistance
 		g_izUserVictimDistance[killer][victim] = iDistance
 	}
-
-	g_izKilled[victim][KILLED_TEAM] = get_user_team(victim)
-	g_izKilled[victim][KILLED_KILLER_STATSFIX] = 1
 
 	// Display kill stats for the player if round
 	// end stats was not processed.
@@ -1415,7 +1457,7 @@ public client_death(killer, victim, wpnindex, hitplace, TK)
 // Display hudmessage stats on death.
 // This will also update all round and game stats.
 // Must be called at least once per round.
-kill_stats(id)
+kill_stats(id, bool:showHud = true)
 {
 	// Bail out if user stats timer is non-zero,
 	// ie function already called.
@@ -1442,7 +1484,7 @@ kill_stats(id)
 
 	// Get user's team (if dead use the saved team)
 	if (iKiller)
-		iTeam = g_izKilled[id][KILLED_TEAM] - 1
+		iTeam = g_izKilled[id][KILLED_VICTIM_TEAM] - 1
 	else
 		iTeam = get_user_team(id) - 1
 
@@ -1481,6 +1523,9 @@ kill_stats(id)
 		}
 
 	}	// endif (get_user_rstats())
+
+	if (!showHud)
+		return
 
 	// Report stats in the chat section, if player is killed.
 	if (KillerChat && iKiller && iKiller != id)
@@ -1677,10 +1722,20 @@ public client_connect(id)
 	else
 		g_izStatsSwitch[id] = 0
 
-	g_izKilled[id][KILLED_KILLER_ID] = 0
-	g_izKilled[id][KILLED_KILLER_STATSFIX] = 0
-	g_izShowStatsFlags[id] = 0		// Clear all flags
+	reset_player_state(id)
 	g_fzShowUserStatsTime[id] = 0.0
 
+	for (new i = 1; i <= MaxClients; i++)
+		g_izUserVictimDistance[i][id] = 0
+
 	return PLUGIN_CONTINUE
+}
+
+public client_disconnected(id)
+{
+	// Save the player's current life stats before CSX clears their rank data.
+	if (is_user_connected(id))
+		kill_stats(id, false)
+
+	reset_player_state(id)
 }

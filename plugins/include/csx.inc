@@ -105,7 +105,7 @@ forward bomb_planted(planter);
 /**
  * Called when the bomb exploded.
  *
- * @param planter   Planter client index
+ * @param planter   Planter client index, or 0 if the planter has disconnected
  * @param defuser   Defuser client index, if applicable
  *
  * @noreturn

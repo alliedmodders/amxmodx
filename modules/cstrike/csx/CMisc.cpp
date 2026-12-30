@@ -92,12 +92,12 @@ void Grenades::clear()
 
 void CPlayer::Disconnect(){
 
-	g_grenades.remove(index);
-
 	if (g_Planter == index)
 		g_Planter = 0;
 	if (g_Defuser == index)
 		g_Defuser = 0;
+
+	bot = false;
 
 	if ( ignoreBots(pEdict) || !isModuleActive() ) // ignore if he is bot and bots rank is disabled or module is paused
 		return;
@@ -150,12 +150,9 @@ void CPlayer::Connect(const char* address ){
 		reset_player_weapon(players[i].victims[index]);
 	}
 
-	g_grenades.remove(index);
-
-	if (g_Planter == index)
-		g_Planter = 0;
-	if (g_Defuser == index)
-		g_Defuser = 0;
+	// Bots without a rank get here on every userinfo change.
+	if (!bot)
+		g_grenades.remove(index);
 
 	restartStats();
 

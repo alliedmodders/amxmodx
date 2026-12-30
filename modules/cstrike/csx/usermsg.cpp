@@ -245,8 +245,9 @@ void Client_TextMsg(void* mValue){
 	static const char* szText;
 	if ( !mPlayer && mState==1 ){
 		szText = (const char*)mValue;
-		if ( szText[1]=='T' && szText[8]=='B' && g_Planter ){
-			GET_PLAYER_POINTER_I(g_Planter)->saveBExplode();
+		if ( szText[1]=='T' && szText[8]=='B' ){
+			if ( g_Planter )
+				GET_PLAYER_POINTER_I(g_Planter)->saveBExplode();
 			g_bombAnnounce = BOMB_EXPLODE;
 		}
 	}

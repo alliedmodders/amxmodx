@@ -99,7 +99,6 @@ new BODY_PART[MAX_BODYHITS][] =
 
 new g_izKilled[MAX_PLAYERS + 1][4]
 new g_szKilledKillerName[MAX_PLAYERS + 1][MAX_NAME_LENGTH]
-new g_szVictimAttackerName[MAX_PLAYERS + 1][MAX_PLAYERS + 1][MAX_NAME_LENGTH]
 
 // Menu variables and configuration
 #define MAX_PPL_MENU_ACTIONS    2   // Number of player menu actions
@@ -320,19 +319,33 @@ get_config_cvars()
 	g_fFreezeLimitTime = get_pcvar_float(g_pHudFreezeLimit)
 }
 
-// Reset stored killer and attacker info for a player.
+// Reset stored killer info for a player.
 reset_killed_info(id)
 {
-	new i
-
-	for (i = 0; i < sizeof(g_izKilled[]); i++)
+	for (new i = 0; i < sizeof(g_izKilled[]); i++)
 		g_izKilled[id][i] = 0
 
 	g_szKilledKillerName[id][0] = 0
 	g_izUserAttackerDistance[id] = 0
+}
 
-	for (i = 1; i <= MaxClients; i++)
-		g_szVictimAttackerName[id][i][0] = 0
+reset_player_state(id)
+{
+	reset_killed_info(id)
+	g_izSpecMode[id] = 0
+	g_izUserMenuPosition[id] = 0
+	g_izUserMenuAction[id] = 0
+	g_izUserUserID[id] = 0
+	g_izUserRndName[id][0] = 0
+
+	for (new i = 0; i < sizeof(g_izUserRndStats[]); i++)
+	{
+		g_izUserRndStats[id][i] = 0
+		g_izUserGameStats[id][i] = 0
+	}
+
+	for (new i = 1; i <= MaxClients; i++)
+		g_izUserVictimDistance[id][i] = 0
 }
 
 // Get a stored killer name, falling back to the live player name.
@@ -342,17 +355,6 @@ get_killed_killer_name(victim, iKiller, name[], len)
 		copy(name, len, g_szKilledKillerName[victim])
 	else if (iKiller >= 1 && iKiller <= MaxClients)
 		get_user_name(iKiller, name, len)
-	else
-		name[0] = 0
-}
-
-// Get a stored attacker name, falling back to the live player name.
-get_attacker_name(victim, iAttacker, name[], len)
-{
-	if (iAttacker >= 1 && iAttacker <= MaxClients && g_szVictimAttackerName[victim][iAttacker][0])
-		copy(name, len, g_szVictimAttackerName[victim][iAttacker])
-	else if (iAttacker >= 1 && iAttacker <= MaxClients)
-		get_user_name(iAttacker, name, len)
 	else
 		name[0] = 0
 }
@@ -390,7 +392,7 @@ get_attackers(id, sBuffer[MAX_BUFFER_LENGTH + 1])
 		if (get_user_astats(id, iAttacker, izStats, izBody, t_sWpn, charsmax(t_sWpn)))
 		{
 			iFound = 1
-			get_attacker_name(id, iAttacker, t_sName, charsmax(t_sName))
+			get_user_name(iAttacker, t_sName, charsmax(t_sName))
 
 			if (izStats[STATSX_KILLS])
 			{
@@ -1405,10 +1407,7 @@ public delay_spawn(args[])
 	g_fzShowUserStatsTime[id] = 0.0
 
 	for (new i = 1; i <= MaxClients; i++)
-	{
 		g_izUserVictimDistance[id][i] = 0
-		g_izUserVictimDistance[i][id] = 0
-	}
 
 	return PLUGIN_CONTINUE
 }
@@ -1445,16 +1444,6 @@ public client_death(killer, victim, wpnindex, hitplace, TK)
 
 		g_izUserAttackerDistance[victim] = iDistance
 		g_izUserVictimDistance[killer][victim] = iDistance
-	}
-
-	// Snapshot attacker names for this death session so slot reuse
-	// cannot misattribute the stored attack stats.
-	new izStats[STATSX_MAX_STATS], izBody[MAX_BODYHITS]
-
-	for (new i = 1; i <= MaxClients; i++)
-	{
-		if (get_user_astats(victim, i, izStats, izBody))
-			get_user_name(i, g_szVictimAttackerName[victim][i], MAX_NAME_LENGTH - 1)
 	}
 
 	// Display kill stats for the player if round
@@ -1733,25 +1722,11 @@ public client_connect(id)
 	else
 		g_izStatsSwitch[id] = 0
 
-	reset_killed_info(id)
+	reset_player_state(id)
 	g_fzShowUserStatsTime[id] = 0.0
-	g_izSpecMode[id] = 0
-	g_izUserMenuPosition[id] = 0
-	g_izUserMenuAction[id] = 0
-	g_izUserUserID[id] = 0
-	g_izUserRndName[id][0] = 0
-
-	for (new i = 0; i < sizeof(g_izUserRndStats[]); i++)
-	{
-		g_izUserRndStats[id][i] = 0
-		g_izUserGameStats[id][i] = 0
-	}
 
 	for (new i = 1; i <= MaxClients; i++)
-	{
-		g_izUserVictimDistance[id][i] = 0
 		g_izUserVictimDistance[i][id] = 0
-	}
 
 	return PLUGIN_CONTINUE
 }
@@ -1762,22 +1737,5 @@ public client_disconnected(id)
 	if (is_user_connected(id))
 		kill_stats(id, false)
 
-	reset_killed_info(id)
-	g_izSpecMode[id] = 0
-	g_izUserMenuPosition[id] = 0
-	g_izUserMenuAction[id] = 0
-	g_izUserUserID[id] = 0
-	g_izUserRndName[id][0] = 0
-
-	for (new i = 0; i < sizeof(g_izUserRndStats[]); i++)
-	{
-		g_izUserRndStats[id][i] = 0
-		g_izUserGameStats[id][i] = 0
-	}
-
-	for (new i = 1; i <= MaxClients; i++)
-	{
-		g_izUserVictimDistance[id][i] = 0
-		g_izUserVictimDistance[i][id] = 0
-	}
+	reset_player_state(id)
 }

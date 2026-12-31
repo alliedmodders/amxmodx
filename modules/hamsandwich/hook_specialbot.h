@@ -39,6 +39,7 @@ public:
 	CHamSpecialBotHandler();
 	void CheckClientKeyValue(int &clientIndex, char *infobuffer, const char *key, const char *value);
 	void RegisterHamSpecialBot(AMX *amx, int &func, const char *function, int &post, Forward *pfwd);
+	void Clear();
 
 private:
 	void RegisterChecked(AMX *amx, int &func, const char *function, int &post, Forward *pfwd);

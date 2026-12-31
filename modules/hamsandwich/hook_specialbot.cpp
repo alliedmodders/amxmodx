@@ -40,6 +40,13 @@ CHamSpecialBotHandler::CHamSpecialBotHandler()
 	m_specialbot_vtable = NULL;
 }
 
+void CHamSpecialBotHandler::Clear()
+{
+	for (size_t i = 0; i < m_RHP_list.length(); ++i)
+		delete m_RHP_list.at(i);
+	m_RHP_list.clear();
+}
+
 void CHamSpecialBotHandler::CheckClientKeyValue(int &clientIndex, char *infobuffer, const char *key, const char *value)
 {
 	if(m_specialbot_vtable != NULL)
